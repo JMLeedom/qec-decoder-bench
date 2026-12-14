@@ -11,3 +11,10 @@ wheels/
 roadmap.txt
 Overview.ipynb
 .ipynb_checkpoints/
+
+.DS_Store
+.ipynb_checkpoints/
+
+
+# Notebooks
+notebooks/testing_ideas.ipynb
