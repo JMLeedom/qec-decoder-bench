@@ -62,7 +62,7 @@ class RotatedSurfaceCode:
         Output
         ---------
         coords: list of tuples, coordinates of the data qubits
-        """ 
+        """
         coords = []
         for i in range(1, self.distance + 1):
             for j in range(1, self.distance + 1):
