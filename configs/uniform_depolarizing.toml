@@ -1,5 +1,6 @@
 # Threshold sweep: rotated surface code, Z-basis memory, uniform depolarizing noise.
 name = "uniform_depolarizing"
+noise = "uniform"
 distances = [3, 5, 7]
 p = [0.002, 0.003, 0.005, 0.007, 0.01, 0.015]
 decoder = "pymatching"

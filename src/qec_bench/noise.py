@@ -2,8 +2,8 @@
 # Description
 ########################################################
 # Module for generating noise for surface code in Stim
-# Our noise models are circuit -> circruit transformations
-# The transform(s) walks a noiseless circuit step by step and inserts
+# Noise models are circuit -> circruit transformations
+# The transforms walk a noiseless circuit step by step and insert
 # noise channels around each operation. The circuit itself
 # is ignorant of the noise
 ########################################################
@@ -94,4 +94,103 @@ def add_noise(
         else:
             # raise error rather than silently leave an operation noiseless
             raise ValueError(f"add_noise does not know how to handle {name!r}")
+    return noisy
+
+
+# ---------------------------------------------------------------------------
+# SI1000 ("superconducting-inspired") noise
+# Gidney, Newman, Fowler, Broughton, arXiv:2108.10457, Tables 1 and 2.
+# Approximation: each CX is charged at the CZ rate (the paper's native gate is CZ).
+# ---------------------------------------------------------------------------
+
+
+def split_into_moments(circuit: stim.Circuit) -> list[stim.Circuit]:
+    """
+    Split a circuit at its TICKS
+    """
+    moments, current = [], stim.Circuit()
+    for inst in circuit.flattened():
+        if inst.name == "TICK":
+            moments.append(current)
+            current = stim.Circuit()
+        else:
+            current.append(inst)
+    moments.append(current)
+    return moments
+
+
+def qubits_used(
+    moment: stim.Circuit,
+) -> set[int]:
+    """
+    determines qubits acted on by an operator (not identity) in this time set
+    annotations omitted
+    """
+    used = set()
+    for inst in moment:
+        if inst.name in ANNOTATIONS:
+            continue
+        used |= {t.value for t in inst.targets_copy() if t.is_qubit_target}
+    return used
+
+
+def add_si1000_noise(circuit: stim.Circuit, p: float) -> stim.Circuit:
+    """
+    Returns a copy of a noiseless circuit with "SI1000 noise"
+    of strength p, see arXiv:2108.10457
+    Here though we charge CX with the CZ rate of that paper
+
+    Details:
+        Per operation:
+            single-qubit Clifford -> DEPOLARIZE1(p/10) after
+            two-qubit clifford -> DEPOLARIZE2(p) after
+            reset (R, and R half of MR) -> X_ERROR(2P) after
+            measurement (M,MR) -> X_ERROR(5p) before
+        Per time step, on every wubit that does nothing:
+            Idle -> DEPOLARIZE1(p/10)
+            ResonatorIdle -> an extra DEPOLARIZE1(2p) if other qubits are measured or reset in that step
+    """
+    all_qubits = set(circuit.get_final_qubit_coordinates()) or set(
+        range(circuit.num_qubits)
+    )
+    noisy = stim.Circuit()
+
+    for k, moment in enumerate(split_into_moments(circuit)):
+        if k > 0:
+            noisy.append("TICK")
+        measures_or_resets = False
+
+        for inst in moment:
+            name, targets = inst.name, inst.targets_copy()
+            if name in SINGLE_QUBIT_CLIFFORDS:
+                noisy.append(inst)
+                noisy.append("DEPOLARIZE1", targets, p / 10)
+            elif name in TWO_QUBIT_CLIFFORDS:
+                noisy.append(inst)
+                noisy.append("DEPOLARIZE2", targets, p)
+            elif name in RESETS:
+                noisy.append(inst)
+                noisy.append("X_ERROR", targets, 2 * p)
+                measures_or_resets = True
+            elif name in MEASUREMENTS:
+                noisy.append("X_ERROR", targets, 5 * p)
+                noisy.append(inst)
+                measures_or_resets = True
+            elif name in MEASURE_RESETS:
+                noisy.append("X_ERROR", targets, 5 * p)
+                noisy.append(inst)
+                noisy.append("X_ERROR", targets, 2 * p)
+                measures_or_resets = True
+            elif name in ANNOTATIONS:
+                noisy.append(inst)
+            else:
+                raise ValueError(
+                    f"add_si1000_noise does not know how to handle {name!r}"
+                )
+
+        idle = sorted(all_qubits - qubits_used(moment))
+        if idle:
+            noisy.append("DEPOLARIZE1", idle, p / 10)
+            if measures_or_resets:
+                noisy.append("DEPOLARIZE1", idle, 2 * p)
     return noisy

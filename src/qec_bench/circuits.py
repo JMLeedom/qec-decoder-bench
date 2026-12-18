@@ -218,6 +218,9 @@ class RotatedSurfaceCode:
 
         one_round = self.syndrome_round()
         for r in range(rounds):
+            if r > 0:
+                # new time step: keeps MR and next round's H apart
+                circuit.append("TICK")
             circuit += one_round
             for k, (x, y) in enumerate(check_coords):
                 is_z_check = k >= n_x

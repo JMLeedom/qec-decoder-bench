@@ -1,0 +1,9 @@
+# Threshold sweep: rotated surface code, Z-basis memory, SI1000 noise
+# (Gidney, Newman, Fowler, Broughton, arXiv:2108.10457). CX charged at the CZ rate.
+name = "si1000"
+noise = "si1000"
+distances = [3, 5, 7]
+p = [0.001, 0.002, 0.003, 0.004, 0.006, 0.008, 0.01]
+decoder = "pymatching"
+max_shots = 2_000_000
+max_errors = 1_000

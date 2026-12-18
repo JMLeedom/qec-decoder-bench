@@ -37,7 +37,7 @@ def main() -> None:
 
     sinter.collect(
         num_workers=args.workers,
-        tasks=make_tasks(config["distances"], config["p"]),
+        tasks=make_tasks(config["distances"], config["p"], config["noise"]),
         decoders=[config["decoder"]],
         max_shots=config["max_shots"],
         max_errors=config["max_errors"],
