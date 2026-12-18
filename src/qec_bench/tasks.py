@@ -42,7 +42,7 @@ def make_tasks(
             tasks.append(
                 sinter.Task(
                     circuit=noisy_circuit(noiseless, noise, p, data_qubits),
-                    json_metadata={"d": d, "r": d, "p": p},
+                    json_metadata={"d": d, "r": d, "p": p, "noise": noise},
                 )
             )
     return tasks
